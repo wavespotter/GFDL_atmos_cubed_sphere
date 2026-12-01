@@ -42,10 +42,10 @@ module fv_iau_mod
                                  FmsNetcdfFile_t,      &
                                  close_file,           &
                                  open_file,            &
-                                 read_data
+                                 read_data,            &
+                                 register_axis
   use mpp_mod,             only: mpp_error,           &
                                  FATAL,               &
-                                 NOTE,                &
                                  mpp_pe,              &
                                  mpp_npes,            &
                                  mpp_get_current_pelist
@@ -519,7 +519,7 @@ subroutine read_iau_forcing_cubed_sphere(increments, fname_time)
       call read_data(Fv_IAU, 'bk', bk_f(:))
       call close_file(Fv_IAU)
    else
-      call mpp_error(NOTE,'==> Warning from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
+      call mpp_error(FATAL,'==> Error from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
    endif
    deallocate(pes)
 
@@ -538,6 +538,10 @@ subroutine read_iau_forcing_cubed_sphere(increments, fname_time)
 
    fname = trim(fname_time)//'_core.res'//trim(stile_name)//'.nc'
    if (open_file(Fv_tile_IAU, fname, "read", fv_domain, is_restart=.false.)) then
+      ! Register the domain-decomposed axes so each rank reads its own block;
+      ! cell-centered fields in fv_core.res files use yaxis_2 for y
+      call register_axis(Fv_tile_IAU, 'xaxis_1', 'x')
+      call register_axis(Fv_tile_IAU, 'yaxis_2', 'y')
       call read_data(Fv_tile_IAU, 'u_inc', increments%ua_inc)
       call read_data(Fv_tile_IAU, 'v_inc', increments%va_inc)
       call read_data(Fv_tile_IAU, 'T_inc', increments%temp_inc)
@@ -545,17 +549,19 @@ subroutine read_iau_forcing_cubed_sphere(increments, fname_time)
       call read_data(Fv_tile_IAU, 'delz_inc', increments%delz_inc)
       call close_file(Fv_tile_IAU)
    else
-      call mpp_error(NOTE,'==> Warning from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
+      call mpp_error(FATAL,'==> Error from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
    endif
 
    fname = trim(fname_time)//'_tracer.res'//trim(stile_name)//'.nc'
    if (open_file(Tra_IAU, fname, "read", fv_domain, is_restart=.false.)) then
+      call register_axis(Tra_IAU, 'xaxis_1', 'x')
+      call register_axis(Tra_IAU, 'yaxis_1', 'y')
       do l=1,ntracers
          call read_data(Tra_IAU, trim(tracer_names(l))//'_inc', increments%tracer_inc(:,:,:,l))
       enddo
       call close_file(Tra_IAU)
    else
-      call mpp_error(NOTE,'==> Warning from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
+      call mpp_error(FATAL,'==> Error from read_iau_forcing_cubed_sphere: Expected file '//trim(fname)//' does not exist')
    endif
 
 end subroutine read_iau_forcing_cubed_sphere
